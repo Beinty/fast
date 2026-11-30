@@ -287,14 +287,16 @@ def traffic_tick():
 
 # ------------------------------- screens -------------------------------
 def panel():
-    total = q("SELECT COUNT(*) c FROM users", one=True)["c"]
+    total = q("SELECT COUNT(*) c FROM users WHERE uid>0", one=True)["c"]
+    shared = q("SELECT COUNT(*) c FROM users WHERE uid<0", one=True)["c"]
     m = metrics()
-    online = "—" if m is None else str(sum(1 for v in m.values() if v["ips"] > 0))
+    online = "—" if m is None else str(sum(v["ips"] for v in m.values()))
     pending = q("SELECT COUNT(*) c FROM requests", one=True)["c"]
-    text = ("لوحة التحكم\n\nالمستخدمون: %d\nمتصلون الآن: %s\nالاستهلاك هذا الشهر: %s"
-            % (total, online, gb(int(get_set("tr_acc", 0)))))
+    text = ("لوحة التحكم\n\nالمستخدمون: %d\nالروابط المشتركة: %d\nمتصلون الآن: %s\nالاستهلاك هذا الشهر: %s"
+            % (total, shared, online, gb(int(get_set("tr_acc", 0)))))
     rows = [[btn("رابطي — بلا حدود", "mine")],
             [btn("إضافة مستخدم", "add"), btn("المستخدمون", "ul:0")],
+            [btn("رابط مشترك جديد", "nw"), btn("الروابط المشتركة", "sl0:0")],
             [btn("الإحصائيات", "st"), btn("الإعدادات", "set")]]
     if pending:
         rows.append([btn("طلبات الوصول (%d)" % pending, "rql")])
@@ -302,6 +304,8 @@ def panel():
 
 
 def user_card(uid):
+    if uid < 0:
+        return shared_card(uid)
     u = q("SELECT * FROM users WHERE uid=?", (uid,), one=True)
     if not u:
         return "المستخدم غير موجود.", kb([[btn("رجوع", "ul:0")]])
@@ -322,8 +326,8 @@ def user_card(uid):
 
 
 def users_list(page):
-    total = q("SELECT COUNT(*) c FROM users", one=True)["c"]
-    rows = q("SELECT * FROM users ORDER BY created DESC LIMIT ? OFFSET ?", (PAGE, page * PAGE))
+    total = q("SELECT COUNT(*) c FROM users WHERE uid>0", one=True)["c"]
+    rows = q("SELECT * FROM users WHERE uid>0 ORDER BY created DESC LIMIT ? OFFSET ?", (PAGE, page * PAGE))
     m = metrics() or {}
     lines = []
     for u in rows:
@@ -341,6 +345,90 @@ def users_list(page):
     return text, kb(lines)
 
 
+# ------------------------------- shared links -------------------------------
+# One link for a whole group: stored as a user with a negative id; its device limit is how many
+# phones may be connected at the same time (when one more connects, the oldest is dropped).
+def shared_card(uid):
+    u = q("SELECT * FROM users WHERE uid=?", (uid,), one=True)
+    if not u:
+        return "الرابط غير موجود.", kb([[btn("رجوع", "sl0:0")]])
+    m = metrics() or {}
+    st = m.get("u%d" % uid, {})
+    state = "نشط" if is_valid(u) else "متوقف"
+    text = ("رابط مشترك\n\n%s\nالحالة: %s\nالأجهزة: متصل الآن %d — الحد %s\nالصلاحية: %s\nالاستهلاك: %s\n\n"
+            "شارك الرابط مع المجموعة. عند تجاوز الحد يُفصل أقدم جهاز."
+            % ((u["name"] or "بدون اسم"), state, st.get("ips", 0), n_devices(u["max_ips"]), expiry_text(u), gb(st.get("bytes", 0))))
+    lk = link(u)
+    rows = []
+    if is_valid(u):
+        rows += [[{"text": "اتصال بالبروكسي", "url": lk}], [{"text": "نسخ الرابط", "copy_text": {"text": lk}}]]
+    rows += [
+        [btn("− 10", "lim:%d:-10" % uid), btn("الحد: %s" % (u["max_ips"] or "∞"), "u:%d" % uid), btn("+ 10", "lim:%d:10" % uid)],
+        [btn("+7 أيام", "ext:%d:7" % uid), btn("+30 يومًا", "ext:%d:30" % uid), btn("بلا انتهاء", "ext:%d:0" % uid)],
+        [btn("تغيير الرابط", "rs:%d" % uid), btn("إيقاف" if u["active"] else "تفعيل", "tog:%d" % uid), btn("حذف", "del:%d" % uid)],
+        [btn("رجوع", "sl0:0")],
+    ]
+    return text, kb(rows)
+
+
+def shared_list(page):
+    total = q("SELECT COUNT(*) c FROM users WHERE uid<0", one=True)["c"]
+    rows = q("SELECT * FROM users WHERE uid<0 ORDER BY created DESC LIMIT ? OFFSET ?", (PAGE, page * PAGE))
+    m = metrics() or {}
+    lines = []
+    for u in rows:
+        ips = m.get("u%d" % u["uid"], {}).get("ips", 0)
+        mark = "🟢" if ips > 0 else ("⚪" if is_valid(u) else "🔴")
+        lines.append([btn("%s %s — %d/%s" % (mark, (u["name"] or "بدون اسم")[:24], ips, u["max_ips"] or "∞"), "u:%d" % u["uid"])])
+    nav = []
+    if page > 0:
+        nav.append(btn("السابق", "sl0:%d" % (page - 1)))
+    if (page + 1) * PAGE < total:
+        nav.append(btn("التالي", "sl0:%d" % (page + 1)))
+    lines.append(nav)
+    lines.append([btn("رابط مشترك جديد", "nw")])
+    lines.append([btn("رجوع", "p")])
+    text = ("الروابط المشتركة (%d)\n🟢 متصل  ⚪ غير متصل  🔴 متوقف" % total) if total else "لا توجد روابط مشتركة بعد."
+    return text, kb(lines)
+
+
+def shared_create(n, days, name):
+    low = q("SELECT MIN(uid) m FROM users", one=True)["m"]
+    uid = min(-1, (low or 0) - 1)
+    exp = int(time.time() + days * 86400) if days else 0
+    q("INSERT INTO users(uid,name,username,secret,max_ips,expires,active,created) VALUES(?,?,?,?,?,?,1,?)",
+      (uid, name[:40] or ("رابط مشترك %d" % -uid), "", secrets.token_hex(16), n, exp, int(time.time())))
+    apply_config()
+    return uid
+
+
+def server_info():
+    """Cores, load, memory and the current outgoing speed of this server."""
+    lines = []
+    try:
+        cores = os.cpu_count() or 1
+        load = os.getloadavg()[0]
+        lines.append("المعالج: %d %s — الحمل %.1f" % (cores, "نواة" if cores in (1, 2) or cores > 10 else "أنوية", load))
+    except Exception:
+        pass
+    try:
+        mem = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                mem[k] = int(v.split()[0]) * 1024
+        tot, av = mem.get("MemTotal", 0), mem.get("MemAvailable", 0)
+        lines.append("الذاكرة: %.1f من %.1f GB" % ((tot - av) / 1024 ** 3, tot / 1024 ** 3))
+    except Exception:
+        pass
+    try:
+        a = net_tx(); time.sleep(1); b = net_tx()
+        lines.append("السرعة الآن: %.0f Mbps" % (max(0, b - a) * 8 / 1e6))
+    except Exception:
+        pass
+    return lines
+
+
 def stats_screen():
     m = metrics()
     if m is None:
@@ -348,10 +436,18 @@ def stats_screen():
     users = {"u%d" % r["uid"]: r for r in q("SELECT * FROM users")}
     online = sorted([(k, v) for k, v in m.items() if v["ips"] > 0 and k in users],
                     key=lambda kv: -kv[1]["bytes"])
-    lines = ["الإحصائيات", "", "متصلون الآن: %d" % len(online),
-             "الاستهلاك هذا الشهر: %s" % gb(int(get_set("tr_acc", 0))), ""]
+    lines = ["الإحصائيات", "", "متصلون الآن: %d" % sum(v["ips"] for k, v in online),
+             "الاستهلاك هذا الشهر: %s" % gb(int(get_set("tr_acc", 0)))]
+    srv = server_info()
+    if srv:
+        lines += ["", "السيرفر"] + srv
+    lines.append("")
     for k, v in online[:20]:
-        lines.append("• %s — %s" % (display(users[k])[:25], gb(v["bytes"])))
+        u = users[k]
+        if u["uid"] < 0:
+            lines.append("%s — %s — %s" % ((u["name"] or "رابط مشترك")[:25], n_devices(v["ips"]), gb(v["bytes"])))
+        else:
+            lines.append("%s — %s" % (display(u)[:25], gb(v["bytes"])))
     return "\n".join(lines), kb([[btn("تحديث", "st"), btn("رجوع", "p")]])
 
 
@@ -437,6 +533,8 @@ def add_user(uid, name="", username=""):
 
 
 def notify_user(uid):
+    if uid < 0:                     # shared links have nobody to message
+        return
     text, k = user_home(uid)
     send(uid, text, k)
 
@@ -450,7 +548,8 @@ def expire_job():
                 q("UPDATE users SET active=0 WHERE active=1 AND expires>0 AND expires<=?", (now,))
                 apply_config()
                 for r in gone:
-                    send(r["uid"], "انتهت صلاحية اشتراكك.\nتواصل مع الإدارة للتجديد.")
+                    if r["uid"] > 0:
+                        send(r["uid"], "انتهت صلاحية اشتراكك.\nتواصل مع الإدارة للتجديد.")
             traffic_tick()
         except Exception:
             traceback.print_exc()
@@ -474,6 +573,13 @@ def on_message(msg):
         send(uid, "أصبحت مشرف هذا البوت.")
 
     if uid in ADMIN_IDS:
+        stt = admin_state.get(uid)
+        if isinstance(stt, dict) and stt.get("step") == "name" and text and not text.startswith("/"):
+            admin_state.pop(uid, None)
+            t2 = shared_create(stt["n"], stt["d"], text)
+            t, k = shared_card(t2)
+            send(uid, "تم إنشاء الرابط المشترك\n\n" + t.split("\n\n", 1)[1], k)
+            return
         if admin_state.get(uid) == "add" and not text.startswith("/"):
             admin_state.pop(uid, None)
             target = None
@@ -544,6 +650,34 @@ def on_callback(cb):
             edit(chat_id, mid, "أرسل معرّف المستخدم (ID)\nأو أعد توجيه رسالة منه.", kb([[btn("إلغاء", "p")]]))
         elif data.startswith("ul:"):
             show(users_list(int(data[3:])))
+        elif data.startswith("sl0:"):
+            admin_state.pop(uid, None)
+            show(shared_list(int(data[4:])))
+        elif data == "nw":
+            admin_state.pop(uid, None)
+            edit(chat_id, mid, "رابط مشترك جديد\n\nكم جهازًا يستخدمه في نفس الوقت؟",
+                 kb([[btn("20", "nwd:20"), btn("30", "nwd:30"), btn("50", "nwd:50")],
+                     [btn("60", "nwd:60"), btn("100", "nwd:100"), btn("بلا حد", "nwd:0")],
+                     [btn("إلغاء", "p")]]))
+        elif data.startswith("nwd:"):
+            admin_state[uid] = {"step": "days", "n": int(data[4:])}
+            edit(chat_id, mid, "المدة؟", kb([[btn("7 أيام", "nwt:7"), btn("30 يومًا", "nwt:30"), btn("بلا انتهاء", "nwt:0")],
+                                           [btn("رجوع", "nw")]]))
+        elif data.startswith("nwt:"):
+            stt = admin_state.get(uid)
+            if not isinstance(stt, dict):
+                show(panel())
+            else:
+                stt.update(step="name", d=int(data[4:]))
+                edit(chat_id, mid, "اسم الرابط؟\nأرسل اسمًا يميّزه، مثل اسم المجموعة.", kb([[btn("تخطي", "nws")]]))
+        elif data == "nws":
+            stt = admin_state.pop(uid, None)
+            if not isinstance(stt, dict) or "d" not in stt:
+                show(panel())
+            else:
+                t2 = shared_create(stt["n"], stt["d"], "")
+                t, k = shared_card(t2)
+                edit(chat_id, mid, "تم إنشاء الرابط المشترك\n\n" + t.split("\n\n", 1)[1], k)
         elif data.startswith("u:"):
             show(user_card(int(data[2:])))
         elif data.startswith("lim:"):
@@ -575,7 +709,7 @@ def on_callback(cb):
             q("UPDATE users SET secret=? WHERE uid=?", (secrets.token_hex(16), t))
             apply_config()
             notify_user(t)
-            alert = "تم تغيير الرابط وإرسال الجديد للمستخدم"
+            alert = "تم تغيير الرابط" if t < 0 else "تم تغيير الرابط وإرسال الجديد للمستخدم"
             show(user_card(t))
         elif data.startswith("snd:"):
             t = int(data[4:])
@@ -588,14 +722,14 @@ def on_callback(cb):
             show(user_card(t))
         elif data.startswith("del:"):
             t = int(data[4:])
-            edit(chat_id, mid, "حذف المستخدم %d نهائيًا؟" % t,
+            edit(chat_id, mid, ("حذف هذا الرابط المشترك نهائيًا؟ يتوقف عن كل الأجهزة فورًا." if t < 0 else "حذف المستخدم %d نهائيًا؟" % t),
                  kb([[btn("تأكيد الحذف", "delok:%d" % t), btn("إلغاء", "u:%d" % t)]]))
         elif data.startswith("delok:"):
             t = int(data[6:])
             q("DELETE FROM users WHERE uid=?", (t,))
             apply_config()
             alert = "تم الحذف"
-            show(users_list(0))
+            show(shared_list(0) if t < 0 else users_list(0))
         elif data == "st":
             show(stats_screen())
         elif data == "set":
