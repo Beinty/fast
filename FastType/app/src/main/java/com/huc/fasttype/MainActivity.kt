@@ -190,7 +190,7 @@ class MainActivity : Activity() {
 
     /** Pages where the live keyboard belongs on screen. */
     private val previewPages =
-        setOf("appear", "themes", "apple", "glass", "dims", "font", "strip", "touch")
+        setOf("appear", "themes", "apple", "glass", "dims", "font", "strip", "touch", "moves")
 
     private fun go(id: String) {
         stack.add(pageId)
@@ -233,13 +233,13 @@ class MainActivity : Activity() {
         "themes" -> "الثيمات"
         "apple" -> "تخطيط الآيفون"
         "glass" -> "الشفافية"
-        "dims" -> "الأبعاد"
+        "dims" -> "الحجم والمسافات"
         "font" -> "الخط"
-        "strip" -> "الشريط العلوي"
+        "strip" -> "الشريط العلوي والأزرار"
         "write" -> "الكتابة"
         "corr" -> "التصحيح والتنبؤ"
-        "touch" -> "اللمس"
-        "snd" -> "الصوت والاهتزاز"
+        "touch" -> "اللمس والإحساس"
+        "moves" -> "حركات سريعة"
         "learn" -> "ما تعلّمه"
         "tools" -> "الأدوات"
         "short" -> "الاختصارات"
@@ -282,14 +282,14 @@ class MainActivity : Activity() {
         "write" -> menu(
             listOf(
                 Item("التصحيح والتنبؤ", "التنبؤات · التصحيح التلقائي", "corr"),
-                Item("اللمس", "انحراف الإصبع · لمسة فورية · فقاعة الحرف", "touch"),
-                Item("الصوت والاهتزاز", "", "snd"),
+                Item("حركات سريعة", "المسافة · الضغط المطوّل · الإنكليزي", "moves"),
+                Item("اللمس والإحساس", "الدقة · الضغط · الصوت والاهتزاز", "touch"),
                 Item("ما تعلّمه", "تنظيف · مسح · نسخة احتياطية", "learn")
             )
         )
         "corr" -> pageCorr()
         "touch" -> pageTouch()
-        "snd" -> pageSound()
+        "moves" -> pageMoves()
         "learn" -> pageLearn()
         "tools" -> menu(
             listOf(
@@ -929,6 +929,29 @@ class MainActivity : Activity() {
 
     private class Item(val title: String, val sub: String, val go: String)
 
+    /** Every setting by name, and the page it lives on, for the search on the home page. */
+    private val SEARCH: List<Pair<String, String>> = listOf(
+        "الثيمات" to "themes", "زجاج سائل" to "themes", "يتبع ثيم الجهاز" to "themes",
+        "كيبورد شفاف" to "themes", "صلابة اللوح" to "themes", "صلابة الأزرار" to "themes",
+        "تخفيف الإضاءة" to "themes", "دفء اللون" to "themes",
+        "قياسات الآيفون" to "dims", "ارتفاع الزر" to "dims", "المسافة بين الأزرار" to "dims",
+        "دوران زوايا الأزرار" to "dims", "إطار اللوحة" to "dims", "انحناء أعلى اللوحة" to "dims",
+        "المسافة من أسفل الشاشة" to "dims", "المسافة السفلية شفافة" to "dims",
+        "خط عربي خاص" to "font", "حجم الحرف" to "font", "ثقل خط الأزرار" to "font",
+        "شريط الاقتراحات" to "strip", "الخطان الفاصلان" to "strip", "المايك بالشريط العلوي" to "strip",
+        "زر اللغة جنب الإيموجي" to "strip", "زر النقطة" to "strip", "صف الأرقام" to "strip",
+        "التنبؤات" to "corr", "التصحيح التلقائي" to "corr", "متى يبدّل لوحده" to "corr", "يبدي بالعربي" to "corr",
+        "مسافتين = نقطة" to "moves", "تحريك المؤشر من المسطرة" to "moves", "إخفاء الحروف" to "moves",
+        "أرقام بالضغط المطوّل" to "moves", "بدائل الحروف" to "moves", "حرف كبير تلقائي" to "moves",
+        "تصحيح انحراف الإصبع" to "touch", "لمسة فورية" to "touch", "رفع الحرف فوق الإصبع" to "touch",
+        "تظليل الزر عند الضغط" to "touch", "صوت الضغط" to "touch", "اهتزاز الضغط" to "touch",
+        "الاختصارات" to "short", "تشغيل الاستبدال" to "short", "تبديل فوري" to "short",
+        "الحافظة" to "clip", "الصور بالحافظة" to "clip", "مسح الحافظة" to "clip",
+        "أدوات النص" to "ai", "نطق اسم المتصل" to "caller", "سرعة الكلام" to "caller", "نبرة الصوت" to "caller",
+        "يتعلّم من كتابتك" to "learn", "نسخة احتياطية" to "learn", "امسح كل ما تعلّمه" to "learn",
+        "المايك" to "mic", "عن التطبيق" to "about"
+    )
+
     private fun col(): LinearLayout {
         val p = LinearLayout(this)
         p.orientation = LinearLayout.VERTICAL
@@ -1036,23 +1059,67 @@ class MainActivity : Activity() {
         }
         p.addView(pick, lp(true, bottom = dp(6)))
 
-        p.addView(section("الأبواب"))
-        p.addView(
-            navRow("المظهر", "الثيمات · الأبعاد · الخط · الشريط العلوي", "›") { go("appear") },
-            lp(true, bottom = dp(8))
-        )
-        p.addView(
-            navRow("الكتابة", "التصحيح · اللمس · الصوت · ما تعلّمه", "›") { go("write") },
-            lp(true, bottom = dp(8))
-        )
-        p.addView(
-            navRow("الأدوات", "الاختصارات · الحافظة · أدوات النص ✦", "›") { go("tools") },
-            lp(true, bottom = dp(8))
-        )
-        p.addView(
-            navRow("متقدم", "نطق المتصل · المايك · عن التطبيق", "›") { go("adv") },
-            lp(true, bottom = dp(8))
-        )
+        // a search over every setting, so nothing has to be hunted for by page
+        val search = EditText(this)
+        search.hint = "ابحث بالإعدادات"
+        search.setSingleLine(true)
+        search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+        search.setPadding(dp(14), dp(10), dp(14), dp(10))
+        search.background = round(CARD)
+        p.addView(search, lp(true, top = dp(6), bottom = dp(6)))
+        val results = col()
+        p.addView(results, lp(true))
+        val groups = col()
+        p.addView(groups, lp(true))
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun afterTextChanged(e: Editable?) {
+                val q = e?.toString()?.trim() ?: ""
+                results.removeAllViews()
+                groups.visibility = if (q.isEmpty()) View.VISIBLE else View.GONE
+                if (q.isEmpty()) return
+                val hits = SEARCH.filter { it.first.contains(q) }.take(12)
+                if (hits.isEmpty()) { results.addView(hint("ما لكيت شي بهالاسم")); return }
+                for ((label, page) in hits) {
+                    results.addView(
+                        navRow(label, pageTitle(page), "›") { go(page) },
+                        lp(true, bottom = dp(6))
+                    )
+                }
+            }
+        })
+
+        fun grp(title: String, rows: List<Triple<String, String, String>>) {
+            groups.addView(section(title))
+            for ((t, sub, page) in rows) {
+                groups.addView(navRow(t, sub, "›") { go(page) }, lp(true, bottom = dp(6)))
+            }
+        }
+        grp("الشكل", listOf(
+            Triple("الثيمات", "زجاج سائل · " + Themes.byId(Store.kbTheme).name, "themes"),
+            Triple("الحجم والمسافات", "الأزرار · اللوحة · قياسات الآيفون", "dims"),
+            Triple("الخط", "خط عربي خاص · الحجم · الثقل", "font"),
+            Triple("الشريط العلوي والأزرار", "الاقتراحات · النقطة · اللغة · صف الأرقام", "strip")
+        ))
+        grp("الكتابة", listOf(
+            Triple("التصحيح والتنبؤ", "التنبؤات · التصحيح التلقائي", "corr"),
+            Triple("حركات سريعة", "المسافة · الضغط المطوّل · الإنكليزي", "moves"),
+            Triple("اللمس والإحساس", "الدقة · الضغط · الصوت والاهتزاز", "touch")
+        ))
+        grp("الأدوات", listOf(
+            Triple("الاختصارات", "${data.size} اختصار", "short"),
+            Triple("الحافظة", "الزر · الصور · المسح التلقائي", "clip"),
+            Triple("أدوات النص ✦", "تصحيح · فصحى · رسمي · رد مقترح", "ai")
+        ))
+        grp("خارج الكيبورد", listOf(
+            Triple("نطق المتصل", "ينطق اسم المتصل", "caller")
+        ))
+        grp("التطبيق", listOf(
+            Triple("ما تعلّمه", "تنظيف · نسخة احتياطية · مسح", "learn"),
+            Triple("المايك", "فحص الإدخال الصوتي", "mic"),
+            Triple("عن التطبيق", "", "about")
+        ))
 
         refreshKbBanner()
         return scroll(p)
@@ -1137,6 +1204,11 @@ class MainActivity : Activity() {
         }
 
         family(
+            "زجاج سائل",
+            "مثل الآيفون: لوحة شفافة وأزرار بحافة مضيئة. كل واحد إله نسخة ليلية.",
+            Themes.all.filter { it.id.startsWith("lq") }
+        )
+        family(
             "مميزة",
             "خمسة اشتغلت عليهن بتدرّجات وإضاءة — مو تبديل ألوان.",
             Themes.all.filter { it.star }
@@ -1144,7 +1216,7 @@ class MainActivity : Activity() {
         family(
             "زجاج",
             "الزجاجية تشغّل الشفافية لحدها بالدرجة اللي تناسبها — وتگدر تعدّلها من «الشفافية».",
-            Themes.all.filter { it.glass }
+            Themes.all.filter { it.glass && !it.id.startsWith("lq") }
         )
         family("نهاري", "", Themes.all.filter { !it.glass && !it.star && !it.dark })
         family("ليلي", "", Themes.all.filter { !it.glass && !it.star && it.dark })
@@ -1158,6 +1230,25 @@ class MainActivity : Activity() {
                 Store.setKbFlag(this, "follow", it); syncPreview()
             }, lp(true, top = dp(8), bottom = dp(8))
         )
+
+        p.addView(section("الزجاج والإضاءة"))
+        p.addView(
+            switchRow("كيبورد شفاف", "يبيّن التطبيق خلف الكيبورد", Store.kbGlass) {
+                Store.setKbFlag(this, "glass", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        p.addView(sliderRow("صلابة اللوح", Store.kbGlassPanel, 20, 100) {
+            Store.setKbInt(this, "glassp", it); syncPreview()
+        }, lp(true, bottom = dp(8)))
+        p.addView(sliderRow("صلابة الأزرار", Store.kbGlassKey, 20, 100) {
+            Store.setKbInt(this, "glassk", it); syncPreview()
+        }, lp(true, bottom = dp(8)))
+        p.addView(sliderRow("تخفيف الإضاءة", Store.kbShade, 0, 60) {
+            Store.setKbInt(this, "shade", it); syncPreview()
+        }, lp(true, bottom = dp(8)))
+        p.addView(sliderRow("دفء اللون", Store.kbWarm, 0, 40) {
+            Store.setKbInt(this, "warm", it); syncPreview()
+        }, lp(true, bottom = dp(8)))
 
         refreshThemes()
         return scroll(p)
@@ -1198,6 +1289,21 @@ class MainActivity : Activity() {
 
     private fun pageDims(): View {
         val p = col()
+        val ab = Button(this)
+        ab.text = "قياسات الآيفون بضغطة"
+        ab.isAllCaps = false
+        ab.setTextColor(Color.WHITE)
+        ab.background = round(ACC)
+        ab.setOnClickListener {
+            Store.setKbTheme(this, "appleLight")
+            Store.setKbFlag(this, "globerow", true)
+            Store.setKbFlag(this, "dotkey", false)
+            if (Store.kbOuterH == 0) Store.setKbInt(this, "outer", 40)
+            syncPreview()
+            toast("انطبّق — شوف المعاينة تحت")
+        }
+        p.addView(ab, lp(true, bottom = dp(10)))
+        p.addView(section("الأزرار"))
         p.addView(sliderRow("ارتفاع الزر", Store.kbKeyHeight, 34, 58) {
             Store.setKbInt(this, "h", it); syncPreview()
         }, lp(true, bottom = dp(8)))
@@ -1207,6 +1313,7 @@ class MainActivity : Activity() {
         p.addView(sliderRow("دوران زوايا الأزرار", Store.kbRadius, 2, 18) {
             Store.setKbInt(this, "rad", it); syncPreview()
         }, lp(true, bottom = dp(8)))
+        p.addView(section("اللوحة"))
         p.addView(sliderRow("إطار اللوحة (صفر = لحافة الشاشة)", Store.kbInset, 0, 14) {
             Store.setKbInt(this, "inset", it); syncPreview()
         }, lp(true, bottom = dp(8)))
@@ -1215,12 +1322,6 @@ class MainActivity : Activity() {
         }, lp(true, bottom = dp(8)))
         p.addView(sliderRow("المسافة من أسفل الشاشة", Store.kbBottomPad, 0, 48) {
             Store.setKbInt(this, "bottom", it); syncPreview()
-        }, lp(true, bottom = dp(8)))
-        p.addView(sliderRow("تخفيف الإضاءة", Store.kbShade, 0, 60) {
-            Store.setKbInt(this, "shade", it); syncPreview()
-        }, lp(true, bottom = dp(8)))
-        p.addView(sliderRow("دفء اللون", Store.kbWarm, 0, 40) {
-            Store.setKbInt(this, "warm", it); syncPreview()
         }, lp(true, bottom = dp(8)))
         p.addView(
             switchRow(
@@ -1302,6 +1403,15 @@ class MainActivity : Activity() {
         )
         p.addView(outerRow, lp(true, bottom = dp(8)))
         p.addView(
+            switchRow(
+                "زر النقطة",
+                "بين المسطرة والانتر — وضغطة طويلة عليه تفتح التشكيل وعلامات الترقيم",
+                Store.kbDotKey
+            ) {
+                Store.setKbFlag(this, "dotkey", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        p.addView(
             switchRow("صف الأرقام", "صف فوق الحروف", Store.kbNumberRow) {
                 Store.setKbFlag(this, "num", it); syncPreview()
             }, lp(true, bottom = dp(8))
@@ -1327,13 +1437,23 @@ class MainActivity : Activity() {
             }, lp(true, bottom = dp(8))
         )
         // The number is how sure it must be before it changes a word by itself.
-        // Higher means it changes fewer words and gets more of them right; what
-        // it does not change stands first on the strip for one tap.
         p.addView(sliderRow(
             "متى يبدّل لوحده (أعلى = أقل تبديل وأدق)", Store.kbSure, 60, 95, 5
         ) {
             Store.setKbInt(this, "sure", it); syncPreview()
         }, lp(true, bottom = dp(8)))
+        p.addView(
+            switchRow("يبدي بالعربي", "لغة الكيبورد عند الفتح", Store.kbArabicFirst) {
+                Store.setKbFlag(this, "arfirst", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        return scroll(p)
+    }
+
+    /** The quick moves: what space, a long press and English do on their own. */
+    private fun pageMoves(): View {
+        val p = col()
+        p.addView(section("المسافة"))
         p.addView(
             switchRow(
                 "مسافتين = نقطة", "ضغطتين سريعتين على المسافة تحطّ نقطة ومسافة",
@@ -1352,12 +1472,14 @@ class MainActivity : Activity() {
         )
         p.addView(
             switchRow(
-                "حرف كبير تلقائي بالإنكليزي", "أول حرف بالحقل وبعد كل نقطة يطلع كبير وحده",
-                Store.kbAutoCap
+                "إخفاء الحروف بضغطة مطوّلة",
+                "دوس مطوّلاً على المسافة تختفي الحروف — وترجع بأي ضغطة",
+                Store.kbBlankHold
             ) {
-                Store.setKbFlag(this, "autocap", it); syncPreview()
+                Store.setKbFlag(this, "blank", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
+        p.addView(section("الضغط المطوّل"))
         p.addView(
             switchRow(
                 "أرقام بالضغط المطوّل", "اضغط مطوّل على حرف بالصف الأول يطلع الرقم اللي فوكه",
@@ -1374,18 +1496,13 @@ class MainActivity : Activity() {
                 Store.setKbFlag(this, "alts", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
+        p.addView(section("الإنكليزي"))
         p.addView(
             switchRow(
-                "زر النقطة",
-                "بين المسطرة والانتر — وضغطة طويلة عليه تفتح التشكيل وعلامات الترقيم",
-                Store.kbDotKey
+                "حرف كبير تلقائي بالإنكليزي", "أول حرف بالحقل وبعد كل نقطة يطلع كبير وحده",
+                Store.kbAutoCap
             ) {
-                Store.setKbFlag(this, "dotkey", it); syncPreview()
-            }, lp(true, bottom = dp(8))
-        )
-        p.addView(
-            switchRow("يبدي بالعربي", "لغة الكيبورد عند الفتح", Store.kbArabicFirst) {
-                Store.setKbFlag(this, "arfirst", it); syncPreview()
+                Store.setKbFlag(this, "autocap", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
         return scroll(p)
@@ -1393,6 +1510,7 @@ class MainActivity : Activity() {
 
     private fun pageTouch(): View {
         val p = col()
+        p.addView(section("الدقة"))
         p.addView(sliderRow("تصحيح انحراف الإصبع", Store.kbFingerY, 0, 30) {
             Store.setKbInt(this, "fingery", it)
         }, lp(true, bottom = dp(8)))
@@ -1401,30 +1519,18 @@ class MainActivity : Activity() {
                 Store.setKbFlag(this, "fast", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
-        p.addView(
-            switchRow("تظليل الزر عند الضغط", "طفّيه لأسرع استجابة ممكنة", Store.kbPressFx) {
-                Store.setKbFlag(this, "pressfx", it); syncPreview()
-            }, lp(true, bottom = dp(8))
-        )
+        p.addView(section("وقت الضغط"))
         p.addView(
             switchRow("رفع الحرف فوق الإصبع", "تشوف شنو ضغطت قبل ما ترفع إصبعك", Store.kbPeek) {
                 Store.setKbFlag(this, "peek", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
         p.addView(
-            switchRow(
-                "إخفاء الحروف بضغطة مطوّلة",
-                "دوس مطوّلاً على المسافة تختفي الحروف — وترجع بأي ضغطة",
-                Store.kbBlankHold
-            ) {
-                Store.setKbFlag(this, "blank", it); syncPreview()
+            switchRow("تظليل الزر عند الضغط", "طفّيه لأسرع استجابة ممكنة", Store.kbPressFx) {
+                Store.setKbFlag(this, "pressfx", it); syncPreview()
             }, lp(true, bottom = dp(8))
         )
-        return scroll(p)
-    }
-
-    private fun pageSound(): View {
-        val p = col()
+        p.addView(section("الصوت والاهتزاز"))
         p.addView(switchRow("صوت الضغط", null, Store.kbSound) {
             Store.setKbFlag(this, "sound", it); syncPreview()
         }, lp(true, bottom = dp(8)))

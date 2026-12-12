@@ -123,6 +123,142 @@ object Themes {
     }
 
     val all: List<KbTheme> = listOf(
+        // ================= زجاج سائل =================
+        // Six pairs in the iPhone liquid-glass style: a translucent board, keys with a
+        // bright rim along the top and a soft lift, day and night twins of each.
+        KbTheme(
+            "lqClear", "زجاج سائل — صافي",
+            c("#E9ECF3"), c("#E9ECF3"), c("#DADFEA"), c("#E9ECF3"),
+            c("#FFFFFF"), c("#F4F6FA"), c("#E4E8F0"),
+            c("#3478F7"), c("#FFFFFF"),
+            c("#0B0B0C"), c("#6A6F7C"), c("#0B0B0C"), c("#FFFFFF"), c("#2A2D3A"),
+            lightKeys = true, twin = "lqClearN",
+            lift = c("#22141A2C"), edge = c("#99FFFFFF"), sheen = c("#F2FFFFFF"),
+            glass = true, glassPanel = 40, glassKey = 64,
+            panelTop = c("#F4F6FA"), panelBottom = c("#E1E5EE")
+        ),
+        KbTheme(
+            "lqClearN", "زجاج سائل — صافي ليلي",
+            c("#1C1C21"), c("#1C1C21"), c("#2A2A31"), c("#1C1C21"),
+            c("#5C5C66"), c("#7A7A86"), c("#34343C"),
+            c("#3478F7"), c("#FFFFFF"),
+            c("#FFFFFF"), c("#A0A0AA"), c("#FFFFFF"), c("#FFFFFF"), c("#D0D0D8"),
+            dark = true, twin = "lqClear",
+            lift = c("#66000000"), edge = c("#38FFFFFF"), sheen = c("#59FFFFFF"),
+            glass = true, glassPanel = 52, glassKey = 52,
+            panelTop = c("#24242A"), panelBottom = c("#141418")
+        ),
+        KbTheme(
+            "lqMilk", "زجاج سائل — حليبي",
+            c("#F3F4F8"), c("#F3F4F8"), c("#E6E8EF"), c("#F3F4F8"),
+            c("#FFFFFF"), c("#F7F8FB"), c("#DEE1E8"),
+            c("#3478F7"), c("#FFFFFF"),
+            c("#111114"), c("#70747F"), c("#111114"), c("#FFFFFF"), c("#2A2D3A"),
+            lightKeys = true, twin = "lqMilkN",
+            lift = c("#1E141A2C"), edge = c("#66FFFFFF"), sheen = c("#CCFFFFFF"),
+            glass = true, glassPanel = 80, glassKey = 92
+        ),
+        KbTheme(
+            "lqMilkN", "زجاج سائل — حليبي ليلي",
+            c("#26262B"), c("#26262B"), c("#33333A"), c("#26262B"),
+            c("#5A5A62"), c("#787882"), c("#3A3A40"),
+            c("#3478F7"), c("#FFFFFF"),
+            c("#FFFFFF"), c("#9C9CA6"), c("#FFFFFF"), c("#FFFFFF"), c("#D0D0D8"),
+            dark = true, twin = "lqMilk",
+            lift = c("#70000000"), edge = c("#22FFFFFF"), sheen = c("#40FFFFFF"),
+            glass = true, glassPanel = 84, glassKey = 86
+        ),
+        KbTheme(
+            "lqSmoke", "زجاج سائل — دخاني",
+            c("#2C2E38"), c("#2C2E38"), c("#3A3D49"), c("#2C2E38"),
+            c("#6B6E7C"), c("#8A8E9C"), c("#3E4150"),
+            c("#F2F2F7"), c("#16171E"),
+            c("#FFFFFF"), c("#B4B7C3"), c("#FFFFFF"), c("#16171E"), c("#D0D0D8"),
+            dark = true, twin = "lqSmokeN",
+            lift = c("#4D000000"), edge = c("#4DFFFFFF"), sheen = c("#66FFFFFF"),
+            glass = true, glassPanel = 58, glassKey = 56,
+            panelTop = c("#353845"), panelBottom = c("#1F2129")
+        ),
+        KbTheme(
+            "lqSmokeN", "زجاج سائل — دخاني ليلي",
+            c("#0B0B0F"), c("#0B0B0F"), c("#1A1A20"), c("#0B0B0F"),
+            c("#3A3A44"), c("#55555F"), c("#202028"),
+            c("#E8E8EE"), c("#0B0B0F"),
+            c("#FFFFFF"), c("#9A9AA4"), c("#FFFFFF"), c("#0B0B0F"), c("#C9CCD8"),
+            dark = true, twin = "lqSmoke",
+            lift = c("#66000000"), edge = c("#26FFFFFF"), sheen = c("#40FFFFFF"),
+            glass = true, glassPanel = 62, glassKey = 50,
+            panelTop = c("#121217"), panelBottom = c("#050507")
+        ),
+        KbTheme(
+            "lqIce", "زجاج سائل — جليدي",
+            c("#DCE8F8"), c("#DCE8F8"), c("#C8D8EE"), c("#DCE8F8"),
+            c("#FFFFFF"), c("#F0F6FF"), c("#C9DAF2"),
+            c("#2F7DF6"), c("#FFFFFF"),
+            c("#0B1A2E"), c("#5D7290"), c("#0B1A2E"), c("#FFFFFF"), c("#22324A"),
+            lightKeys = true, twin = "lqIceN",
+            lift = c("#28143C78"), edge = c("#A6FFFFFF"), sheen = c("#F2FFFFFF"),
+            glass = true, glassPanel = 42, glassKey = 66,
+            panelTop = c("#E6F0FC"), panelBottom = c("#CADBF2")
+        ),
+        KbTheme(
+            "lqIceN", "زجاج سائل — جليدي ليلي",
+            c("#0E1A2E"), c("#0E1A2E"), c("#1A2A44"), c("#0E1A2E"),
+            c("#3A5476"), c("#506E96"), c("#1A2A42"),
+            c("#2F7DF6"), c("#FFFFFF"),
+            c("#EAF2FF"), c("#8FA6C6"), c("#EAF2FF"), c("#FFFFFF"), c("#C6D6EE"),
+            dark = true, twin = "lqIce",
+            lift = c("#66000814"), edge = c("#40A0C8FF"), sheen = c("#5CB4D2FF"),
+            glass = true, glassPanel = 54, glassKey = 54,
+            panelTop = c("#14223A"), panelBottom = c("#08101E")
+        ),
+        KbTheme(
+            "lqAurora", "زجاج سائل — شفق",
+            c("#EEE9F7"), c("#EEE9F7"), c("#DFD6F0"), c("#EEE9F7"),
+            c("#FFFFFF"), c("#F6F2FC"), c("#E2DAF0"),
+            c("#7B5CFF"), c("#FFFFFF"),
+            c("#140C22"), c("#6E6280"), c("#140C22"), c("#FFFFFF"), c("#2A2238"),
+            lightKeys = true, twin = "lqAuroraN",
+            lift = c("#26281450"), edge = c("#A6FFFFFF"), sheen = c("#F2FFFFFF"),
+            glass = true, glassPanel = 40, glassKey = 64,
+            panelTop = c("#F2EDFA"), panelBottom = c("#E6DEF4"),
+            aura1 = c("#337B5CFF"), aura1x = 0.2f, aura1y = 0.1f, aura1r = 1.1f, glow = c("#99FF5FA2")
+        ),
+        KbTheme(
+            "lqAuroraN", "زجاج سائل — شفق ليلي",
+            c("#16101F"), c("#16101F"), c("#241A33"), c("#16101F"),
+            c("#4A3D60"), c("#64547E"), c("#2A2038"),
+            c("#7B5CFF"), c("#FFFFFF"),
+            c("#FFFFFF"), c("#A898BC"), c("#FFFFFF"), c("#FFFFFF"), c("#D6CCE6"),
+            dark = true, twin = "lqAurora",
+            lift = c("#66000000"), edge = c("#33C8A0FF"), sheen = c("#4DE0C8FF"),
+            glass = true, glassPanel = 54, glassKey = 52,
+            panelTop = c("#1C142A"), panelBottom = c("#0A0712"),
+            aura1 = c("#407B5CFF"), aura1x = 0.2f, aura1y = 0.1f, aura1r = 1.1f, glow = c("#99FF5FA2")
+        ),
+        KbTheme(
+            "lqAmber", "زجاج سائل — كهرماني",
+            c("#F6EEE2"), c("#F6EEE2"), c("#EADCC6"), c("#F6EEE2"),
+            c("#FFFDF8"), c("#FFF6EA"), c("#EADBC4"),
+            c("#C8813A"), c("#FFFFFF"),
+            c("#2A1D10"), c("#8A7660"), c("#2A1D10"), c("#FFFFFF"), c("#3A2C1C"),
+            lightKeys = true, twin = "lqAmberN",
+            lift = c("#2E785014"), edge = c("#A6FFFFFF"), sheen = c("#F2FFFFFF"),
+            glass = true, glassPanel = 44, glassKey = 68,
+            panelTop = c("#FAF3E9"), panelBottom = c("#EEE2D0")
+        ),
+        KbTheme(
+            "lqAmberN", "زجاج سائل — كهرماني ليلي",
+            c("#1E150C"), c("#1E150C"), c("#2E2216"), c("#1E150C"),
+            c("#56432E"), c("#705A40"), c("#2E2418"),
+            c("#D9924A"), c("#1A120A"),
+            c("#FBEEDB"), c("#B09C82"), c("#FBEEDB"), c("#1A120A"), c("#E6D6C0"),
+            dark = true, twin = "lqAmber",
+            lift = c("#66000000"), edge = c("#2EFFD2A0"), sheen = c("#47FFDCB4"),
+            glass = true, glassPanel = 58, glassKey = 54,
+            panelTop = c("#261B10"), panelBottom = c("#120C06")
+        ),
+
         KbTheme(
             "iosCrisp", "iOS — أوضح",
             c("#D7D9DE"), c("#D7D9DE"), c("#D7D9DE"), c("#D7D9DE"),
