@@ -75,6 +75,9 @@ object Store {
     private const val K_KB_CLIPEXP = "kb_clip_expire"
     private const val K_KB_ALTS = "kb_alts"
     private const val K_KB_DOTS = "kb_double_space"
+    private const val K_KB_SPCUR = "kb_space_cursor"
+    private const val K_KB_AUTOCAP = "kb_auto_cap"
+    private const val K_KB_DIGHOLD = "kb_digit_hold"
     private const val K_TR_SRC = "kb_tr_src"
     private const val K_TR_DST = "kb_tr_dst"
     private const val K_KB_PICS = "kb_pics"
@@ -359,6 +362,18 @@ object Store {
     @Volatile var kbDoubleSpace: Boolean = true
         private set
 
+    /** Sliding along the space bar moves the cursor, a letter at a time. */
+    @Volatile var kbSpaceCursor: Boolean = true
+        private set
+
+    /** English starts a field and every sentence with a capital by itself. */
+    @Volatile var kbAutoCap: Boolean = true
+        private set
+
+    /** A long press on a top-row letter gives the digit above it. */
+    @Volatile var kbDigitHold: Boolean = true
+        private set
+
     /** The clipboard key also holds the last screenshot or copied picture. */
     @Volatile var kbPics: Boolean = false
         private set
@@ -570,6 +585,9 @@ object Store {
         kbClip = p.getBoolean(K_KB_CLIP, true)
         kbAlts = p.getBoolean(K_KB_ALTS, true)
         kbDoubleSpace = p.getBoolean(K_KB_DOTS, true)
+        kbSpaceCursor = p.getBoolean(K_KB_SPCUR, true)
+        kbAutoCap = p.getBoolean(K_KB_AUTOCAP, true)
+        kbDigitHold = p.getBoolean(K_KB_DIGHOLD, true)
         kbPics = p.getBoolean(K_KB_PICS, false)
         kbTrSrc = p.getString(K_TR_SRC, "auto") ?: "auto"
         kbTrDst = p.getString(K_TR_DST, "en") ?: "en"
@@ -906,6 +924,9 @@ object Store {
             "clip" -> { kbClip = v; e.putBoolean(K_KB_CLIP, v) }
             "alts" -> { kbAlts = v; e.putBoolean(K_KB_ALTS, v) }
             "dots" -> { kbDoubleSpace = v; e.putBoolean(K_KB_DOTS, v) }
+            "spcur" -> { kbSpaceCursor = v; e.putBoolean(K_KB_SPCUR, v) }
+            "autocap" -> { kbAutoCap = v; e.putBoolean(K_KB_AUTOCAP, v) }
+            "dighold" -> { kbDigitHold = v; e.putBoolean(K_KB_DIGHOLD, v) }
             "pics" -> { kbPics = v; e.putBoolean(K_KB_PICS, v) }
             "peek" -> { kbPeek = v; e.putBoolean(K_KB_PEEK, v) }
             "arfont" -> { kbArFont = v; e.putBoolean(K_KB_ARFONT, v) }

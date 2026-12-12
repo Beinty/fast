@@ -181,10 +181,31 @@ object KbLayout {
     )
 
     /** The alternates for a key, or null when a long press should do nothing. */
-    fun altsFor(k: Key): List<String>? {
+    /** Long press on a top-row letter offers the digit above it, first. */
+    @Volatile
+    var digitHold = true
+
+    /** The digit a top-row letter carries, or null for every other key. */
+    fun digitOf(k: Key): String? {
+        if (k.code != Code.CHAR || k.out.length != 1) return null
+        val c = k.out[0]
+        var i = AR1.indexOf(c)
+        if (i in 0..9) return digits(true)[(i + 1) % 10].toString()
+        i = EN1.indexOf(c.lowercaseChar())
+        if (i in 0..9) return digits(false)[(i + 1) % 10].toString()
+        return null
+    }
+
+    fun altsFor(k: Key, letters: Boolean = true): List<String>? {
         if (k.code != Code.CHAR || k.out.isEmpty()) return null
-        if (k.out == ".") return if (k.arabic) arMarks else enMarks
-        return alts[k.out]
+        val d = if (digitHold) digitOf(k) else null
+        val base: List<String>? = when {
+            !letters -> null
+            k.out == "." -> if (k.arabic) arMarks else enMarks
+            else -> alts[k.out]
+        }
+        if (d == null) return base
+        return listOf(d) + (base ?: listOf(k.out))
     }
 
 

@@ -434,7 +434,27 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         offered = null
         pendingShortcut = null
         shift = 0
-        page = Pages.LETTERS
+        autoShifted = false
+        capHold = false
+        // Chat apps restart the very same field after the first character (to swap
+        // the mic for the send arrow, say). Treating that as a new field threw him
+        // back to the letters after every digit. The same field keeps its page; a
+        // field that only takes numbers opens on the number pad.
+        val cls0 = (info?.inputType ?: 0) and android.text.InputType.TYPE_MASK_CLASS
+        val numField = cls0 == android.text.InputType.TYPE_CLASS_NUMBER ||
+            cls0 == android.text.InputType.TYPE_CLASS_PHONE ||
+            cls0 == android.text.InputType.TYPE_CLASS_DATETIME
+        val sameField = restarting || (info != null && info.fieldId != 0 &&
+            info.fieldId == lastFieldId && info.packageName == lastFieldPkg &&
+            System.currentTimeMillis() - lastKeyAt < 3000L)
+        val onNumbers = page == Pages.SYM1 || page == Pages.SYM2 || page == Pages.NPAD
+        page = when {
+            numField -> Pages.NPAD
+            sameField && onNumbers -> page
+            else -> Pages.LETTERS
+        }
+        lastFieldId = info?.fieldId ?: 0
+        lastFieldPkg = info?.packageName
         // the blue key says what this field actually does
         // a password or a one-time code is the one thing a clipboard history
         // must not keep: it outlives its use by hours and sits in a list
@@ -463,6 +483,69 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         }
         clearWindowBackground()
         commitDictated()
+        ui.post(autoCapRun)
+    }
+
+    private var lastFieldId = 0
+    private var lastFieldPkg: String? = null
+    private var lastKeyAt = 0L
+
+    /**
+     * English starts a field and a sentence with a capital, by itself.
+     *
+     * Only a shift this keyboard turned on is ever turned off here; one he pressed
+     * himself stays until the letter it was for. Fields for addresses, links and
+     * passwords are left alone, since a capital there is wrong.
+     */
+    private var autoShifted = false
+    private var capHold = false
+    private val autoCapRun = Runnable { autoCap() }
+
+    private fun autoCap() {
+        if (!Store.kbAutoCap || arabic || page != Pages.LETTERS || shift == 2) return
+        if (transOn || kv?.clipSearchOn == true) return
+        val info = currentInputEditorInfo ?: return
+        val t = info.inputType
+        if (t and android.text.InputType.TYPE_MASK_CLASS != android.text.InputType.TYPE_CLASS_TEXT) return
+        val v = t and android.text.InputType.TYPE_MASK_VARIATION
+        if (v == android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_URI ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            v == android.text.InputType.TYPE_TEXT_VARIATION_FILTER
+        ) return
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(3, 0)?.toString() ?: return
+        val want = before.isEmpty() || before.endsWith("\n") ||
+            Regex("[.!?\u061F]\\s+$").containsMatchIn(before)
+        if (capHold) {
+            if (!want) capHold = false
+            return
+        }
+        if (want && shift == 0) {
+            shift = 1
+            autoShifted = true
+            kv?.shift = 1
+            kv?.relabel()
+        } else if (!want && shift == 1 && autoShifted) {
+            shift = 0
+            autoShifted = false
+            kv?.shift = 0
+            kv?.relabel()
+        }
+    }
+
+    /** One step of the space-bar trackpad: the arrow keys, so the app moves it visually. */
+    override fun onCursor(dir: Int) {
+        val ic = currentInputConnection ?: return
+        releaseComposing(ic)
+        resetWord()
+        sendDownUpKeyEvents(
+            if (dir > 0) android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+            else android.view.KeyEvent.KEYCODE_DPAD_LEFT
+        )
     }
 
     /**
@@ -481,6 +564,8 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         super.onUpdateSelection(
             oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd
         )
+        ui.removeCallbacks(autoCapRun)
+        ui.post(autoCapRun)
         // While dictation is running the text is marked unfinished and the app
         // moves the cursor about inside it; none of that is him moving it.
         if (transOn || composing) { lostPlace(); return }
@@ -660,6 +745,7 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         // understand ٠١٢. The keys keep showing Arabic digits; only what reaches the
         // field changes, and only there.
         val s = if (arabic) westernIfNumberField(raw) else raw
+        lastKeyAt = System.currentTimeMillis()
 
         if (kv?.clipSearchOn == true) {
             kv?.setClipQuery((kv?.clipQuery ?: "") + s)
@@ -1269,6 +1355,9 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         val now = System.currentTimeMillis()
         shift = if (now - lastShiftAt < 400) 2 else if (shift > 0) 0 else 1
         lastShiftAt = now
+        // he switched off a capital the keyboard gave him: it stays off for this spot
+        if (shift == 0 && autoShifted) capHold = true
+        autoShifted = false
         kv?.shift = shift
         kv?.relabel()
     }
@@ -1285,6 +1374,8 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
             it.rebuild()
             it.flashLangLabel()
         }
+        autoShifted = false
+        ui.post(autoCapRun)
     }
 
     override fun onPage(p: Int) {
@@ -1297,6 +1388,7 @@ class HucKeyboard : InputMethodService(), KeyboardView.Listener, Voice.Sink {
         if (p == Pages.EMOJI) v?.setToolsOpen(true)
         else if (v?.toolsAreOpen() == true) v.setToolsOpen(false)
         v?.rebuild()
+        if (p == Pages.LETTERS) ui.post(autoCapRun)
     }
 
     override fun onSuggestionTap() {

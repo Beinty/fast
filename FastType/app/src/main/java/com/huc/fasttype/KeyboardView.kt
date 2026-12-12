@@ -80,6 +80,8 @@ class KeyboardView(context: Context) : View(context) {
         fun onPicPick(index: Int)
         /** The finger settled on a different key than the one it landed on. */
         fun onReplaceChar(s: String)
+        /** The space bar is being used as a trackpad: one step left (-1) or right (+1). */
+        fun onCursor(dir: Int) {}
     }
 
     var listener: Listener? = null
@@ -649,6 +651,16 @@ class KeyboardView(context: Context) : View(context) {
     private var blank = false
     private var blankArmed = false
 
+    /**
+     * The space bar as a trackpad. The finger came down on space and then slid
+     * sideways: the space it typed is taken back, the labels go, and every few
+     * pixels of travel moves the cursor one letter. Lifting brings the labels back.
+     */
+    private var spaceCursor = true
+    private var spaceDown = false
+    private var spaceDrag = false
+    private var spaceLastX = 0f
+
     private val blankRunnable = Runnable {
         if (!blankArmed) return@Runnable
         blank = true
@@ -951,6 +963,8 @@ class KeyboardView(context: Context) : View(context) {
         shadePct = Store.kbShade
         warmPct = Store.kbWarm
         blankOnHold = Store.kbBlankHold
+        spaceCursor = Store.kbSpaceCursor
+        KbLayout.digitHold = Store.kbDigitHold
         clearBottom = Store.kbClearBottom
         KbLayout.globeInRow = Store.kbGlobeRow
         KbLayout.dotInRow = Store.kbDotKey
@@ -2678,6 +2692,16 @@ class KeyboardView(context: Context) : View(context) {
         }
     }
 
+    /** A light tick per cursor step, like the iPhone trackpad. */
+    private fun tick() {
+        try {
+            performHapticFeedback(
+                android.view.HapticFeedbackConstants.CLOCK_TICK,
+                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+            )
+        } catch (_: Throwable) {}
+    }
+
     private fun cancelCycleHold() {
         if (!cycleArmed) return
         cycleArmed = false
@@ -2819,6 +2843,8 @@ class KeyboardView(context: Context) : View(context) {
                     blankArmed = true
                     handler.postDelayed(blankRunnable, 320)
                 }
+                spaceDown = k.code == Code.SPACE && page == Pages.LETTERS
+                spaceDrag = false
 
                 pressed = k
                 if (k.code == Code.CYCLE) {
@@ -2828,7 +2854,7 @@ class KeyboardView(context: Context) : View(context) {
                 }
                 // a key with alternates waits before typing: the character is only
                 // committed once it is clear this is a tap and not a hold
-                if (altsOn && KbLayout.altsFor(k) != null) {
+                if (KbLayout.altsFor(k, altsOn) != null) {
                     altArmed = true
                     handler.postDelayed(altRunnable, 300)
                 }
@@ -2923,6 +2949,34 @@ class KeyboardView(context: Context) : View(context) {
                     }
                     return true
                 }
+                if (spaceDown && spaceCursor && altList.isEmpty()) {
+                    if (!spaceDrag && Math.abs(x - downX) > dp(10f)) {
+                        spaceDrag = true
+                        blankArmed = false
+                        handler.removeCallbacks(blankRunnable)
+                        // the space typed on touch-down goes back, unless the hold
+                        // already took it back when it blanked the keys
+                        if (!blank && firedOnDown) listener?.onDelete()
+                        firedOnDown = true
+                        firedKey = null
+                        blank = true
+                        pressed = null
+                        spaceLastX = downX
+                        try {
+                            performHapticFeedback(
+                                android.view.HapticFeedbackConstants.LONG_PRESS,
+                                android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+                            )
+                        } catch (_: Throwable) {}
+                        invalidate()
+                    }
+                    if (spaceDrag) {
+                        val step = dp(9f)
+                        while (x - spaceLastX >= step) { listener?.onCursor(1); spaceLastX += step; tick() }
+                        while (spaceLastX - x >= step) { listener?.onCursor(-1); spaceLastX -= step; tick() }
+                        return true
+                    }
+                }
                 if (altList.isNotEmpty()) { moveAlts(x, y); return true }
                 if (altArmed && (Math.abs(x - downX) > dp(12f) ||
                         Math.abs(y - downY) > dp(12f))
@@ -2954,6 +3008,16 @@ class KeyboardView(context: Context) : View(context) {
                 blankArmed = false
                 handler.removeCallbacks(blankRunnable)
                 cancelCycleHold()
+                spaceDown = false
+                if (spaceDrag) {
+                    spaceDrag = false
+                    blank = false
+                    pressed = null
+                    firedKey = null
+                    firedOnDown = false
+                    invalidate()
+                    return true
+                }
 
                 if (page == Pages.CLIP) {
                     val i = clipPressed
@@ -3171,6 +3235,8 @@ class KeyboardView(context: Context) : View(context) {
                 handler.removeCallbacks(altRunnable)
                 if (altList.isNotEmpty()) closeAlts(false)
                 stopRepeat(); blankArmed = false; clipArmed = false; clipFired = false
+                if (spaceDrag) blank = false
+                spaceDown = false; spaceDrag = false
                 handler.removeCallbacks(clipHoldRunnable)
                 pressedSugg = -1; suggDragging = false
                 handler.removeCallbacks(blankRunnable); pressedZone = -1; val k = pressed; pressed = null
@@ -3192,7 +3258,7 @@ class KeyboardView(context: Context) : View(context) {
      * choice made by sliding and lifting in one gesture.
      */
     private fun openAlts(k: Key) {
-        val list = KbLayout.altsFor(k) ?: return
+        val list = KbLayout.altsFor(k, altsOn) ?: return
         altArmed = false
         altKey = k
         altList = list
@@ -3222,7 +3288,10 @@ class KeyboardView(context: Context) : View(context) {
         val h = altCellH * altRows + padding * 2f
         // one row sits over its key; a grid is too wide for that and is centred
         val cx = if (grid) width / 2f else k.x + k.w / 2f
-        var left = cx - w / 2f
+        // a digit leads the list and sits straight over its key, so a hold and a
+        // lift with no slide gives the digit, and a slight wobble cannot lose it
+        val digitFirst = !grid && KbLayout.digitOf(k) == list.firstOrNull()
+        var left = if (digitFirst) cx - padding - cell / 2f else cx - w / 2f
         left = left.coerceIn(zonePad + dp(2f), width - zonePad - w - dp(2f))
         var top = k.y - h - dp(6f)
         if (top < zonePad + dp(2f)) top = zonePad + dp(2f)

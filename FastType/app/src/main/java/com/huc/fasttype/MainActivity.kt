@@ -1344,6 +1344,30 @@ class MainActivity : Activity() {
         )
         p.addView(
             switchRow(
+                "تحريك المؤشر من المسطرة", "اسحب على المسافة يمين أو يسار والمؤشر يمشي حرف حرف",
+                Store.kbSpaceCursor
+            ) {
+                Store.setKbFlag(this, "spcur", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        p.addView(
+            switchRow(
+                "حرف كبير تلقائي بالإنكليزي", "أول حرف بالحقل وبعد كل نقطة يطلع كبير وحده",
+                Store.kbAutoCap
+            ) {
+                Store.setKbFlag(this, "autocap", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        p.addView(
+            switchRow(
+                "أرقام بالضغط المطوّل", "اضغط مطوّل على حرف بالصف الأول يطلع الرقم اللي فوكه",
+                Store.kbDigitHold
+            ) {
+                Store.setKbFlag(this, "dighold", it); syncPreview()
+            }, lp(true, bottom = dp(8))
+        )
+        p.addView(
+            switchRow(
                 "بدائل الحروف بضغطة مطوّلة", "اهبط على ا تطلع أ إ آ — وعلى ج تطلع چ. اسحب وارفع",
                 Store.kbAlts
             ) {
